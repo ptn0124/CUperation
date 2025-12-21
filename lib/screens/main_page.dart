@@ -6,7 +6,6 @@ import 'package:intl/intl.dart';
 import '../room.dart';
 import '../widgets/room_card.dart';
 import 'room_creating_page.dart';
-import 'settings_page.dart';
 
 class MainPage extends StatefulWidget {
   const MainPage({super.key});
@@ -35,35 +34,60 @@ class _MainPageState extends State<MainPage> {
 
   // [중요] 방 만들기 페이지로 갔다가 데이터를 받아오는 함수
   Future<void> _goCreateRoom() async {
-    // [수정] 현재 메인 페이지에 있는 방들의 제목 리스트 생성
-    List<String> currentJoinedTitles = rooms.map((r) => r.title).toList();
+    // 1. [보낼 때] Room 객체의 identity(시간)를 맵에 담아 보냄
+    List<Map<String, dynamic>> currentJoinedRooms = rooms.map((r) {
+      int current = 1;
+      String total = '4';
 
-    // 생성자 인자로 제목 리스트 전달
+      try {
+        if (r.person.contains('/')) {
+          List<String> parts = r.person.split('/');
+          current = int.tryParse(parts[0]) ?? 1;
+          total = parts.length > 1 ? parts[1] : '4';
+        }
+      } catch (e) {
+        print('Error parsing: $e');
+      }
+
+      return {
+        'title': r.title,
+        'price': roomDebts[r.title] ?? 0,
+        'currentMember': current,
+        'totalMember': total,
+        'time': r.identity, // [수정] identity에 저장된 시간 정보를 보냄
+      };
+    }).toList();
+
+    // 2. 페이지 이동
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => RoomCreatingPage(
-          joinedRoomTitles: currentJoinedTitles,
+          joinedRoomsData: currentJoinedRooms,
         ),
       ),
     );
 
-    // 결과 처리 로직 (기존과 동일)
+    // 3. [받을 때] 받아온 시간 정보를 identity 필드에 저장
     if (result != null && result is List) {
       setState(() {
         rooms.clear();
         roomDebts.clear();
 
         for (var item in result) {
-          String title = item['title'];
-          int price = item['price'];
-          String totalMember = item['totalMember'];
+          String title = item['title'] ?? '제목 없음';
+          int price = item['price'] ?? 0;
+          int current = item['currentMember'] ?? 1;
+          String total = item['totalMember']?.toString() ?? '4';
+
+          // [추가] 시간 정보 가져오기
+          String time = item['time'] ?? '시간 미정';
 
           rooms.add(
             Room(
               title: title,
-              identity: 'participant',
-              person: '1/$totalMember',
+              identity: time, // [핵심] 'participant' 대신 시간을 저장
+              person: '$current/$total',
             ),
           );
 
@@ -137,43 +161,22 @@ class _MainPageState extends State<MainPage> {
       height: 120,
       child: Padding(
         padding: const EdgeInsets.all(10),
-        child: Stack(
-          alignment: Alignment.center, // 스택 내부 요소들을 기본적으로 중앙 정렬
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // 1. 왼쪽 설정 버튼 (Positioned로 위치 고정)
-            Positioned(
-              left: 0, // 왼쪽 끝에 붙임
-              child: IconButton(
-                icon: const Icon(Icons.settings, size: 60), // 아이콘 크기 조절 가능
-                onPressed: () {
-                  // 설정 페이지로 이동
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const SettingsPage(),
-                    ),
-                  );
-                },
-              ),
+            // 로고 이미지
+            SvgPicture.asset(
+              'assets/icons/CUperation.svg',
+              width: 100,
             ),
-
-            // 2. 중앙 로고 및 텍스트 (기존 코드)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SvgPicture.asset(
-                  'assets/icons/CUperation.svg',
-                  width: 100,
-                ),
-                const SizedBox(width: 20),
-                const Text(
-                  'CUperation',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 40,
-                  ),
-                ),
-              ],
+            const SizedBox(width: 20),
+            // 로고 텍스트
+            const Text(
+              'CUperation',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 40,
+              ),
             ),
           ],
         ),
