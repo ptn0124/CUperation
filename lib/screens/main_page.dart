@@ -21,6 +21,9 @@ class _MainPageState extends State<MainPage> {
   // 2. 가격 정보도 빈 상태로 시작
   final Map<String, int> roomDebts = {};
 
+  // 3. 가격 분담 방식도 빈 리스트
+  final Map<String, String> roomPaymentMethods = {};
+
   // 총 합계 계산
   int get totalDebt {
     if (roomDebts.isEmpty) return 0;
@@ -185,14 +188,16 @@ class _MainPageState extends State<MainPage> {
   }
 
   Widget _buildPaymentSummaryCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.grey[100],
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey[300]!),
-      ),
+  // Container 대신 Card를 사용합니다. <<< 이거 개빡돌아서 Card로 바꿈
+  return Card(
+    color: Colors.white,
+    surfaceTintColor: Colors.white, // 색상 왜곡 방지
+    elevation: 2, // 아래쪽 RoomCard와 똑같은 높이값 부여
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(20), // Card 내부 여백
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -209,37 +214,39 @@ class _MainPageState extends State<MainPage> {
                 style: const TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
-                  color: Colors.redAccent,
+                  color: Color.fromARGB(255, 169, 205, 56),
                 ),
               ),
             ],
           ),
-          // 방이 하나라도 있을 때만 구분선과 리스트 표시
           if (rooms.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            const Divider(),
+            const SizedBox(height: 15),
+            Divider(color: Colors.grey[300], thickness: 1),
             const SizedBox(height: 10),
             ...rooms.map((room) {
               int debt = roomDebts[room.title] ?? 0;
               return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
+                padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
-                      // 텍스트가 길어질 경우를 대비해 Expanded 추가
                       child: Text(
                         room.title,
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w500,
+                          color: Colors.black87,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     Text(
                       '₩ ${formatCurrency(debt)}',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
                     ),
                   ],
                 ),
@@ -248,8 +255,9 @@ class _MainPageState extends State<MainPage> {
           ],
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildRoomGrid(BuildContext context) {
     return LayoutBuilder(
@@ -274,7 +282,17 @@ class _MainPageState extends State<MainPage> {
             childAspectRatio: 300 / 250,
           ),
           itemBuilder: (context, index) {
-            return RoomCard(room: rooms[index]);
+            return Theme(
+              data: Theme.of(context).copyWith(
+                // [수정] CardTheme -> CardThemeData 로 변경
+                cardTheme: CardThemeData(
+                  color: Colors.white,
+                  surfaceTintColor: Colors.white, // 푸른빛을 만드는 범인을 흰색으로 덮어버림
+                  elevation: 2, // 그림자 농도 조절 (필요시)
+                ),
+              ),
+              child: RoomCard(room: rooms[index]),
+            );
           },
         );
       },
