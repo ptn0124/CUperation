@@ -1,4 +1,3 @@
-// lib/widgets/room_card.dart
 import 'package:flutter/material.dart';
 import '../room.dart';
 
@@ -28,37 +27,48 @@ class RoomCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
-                fontSize: 20,
+                fontSize: 16,
               ),
             ),
             const Divider(),
-            Row(
-              children: [
-                Icon(Icons.people, size: 20),
-                SizedBox(width: 5),
-                Text(
-                  room.person,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w500,
-                    fontSize: 18,
-                  ),
-                ),
-              ],
+            Text(
+              room.person,
+              style: const TextStyle(
+                fontWeight: FontWeight.w500,
+                fontSize: 18,
+              ),
             ),
             const SizedBox(height: 8),
+            // [수정] 시간과 결제 방식을 나란히 표시
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Icon(Icons.watch_later_outlined, size: 20),
-                SizedBox(width: 5),
                 Text(
-                  room.identity,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  room.identity, // 시간
                   style: const TextStyle(
                     fontWeight: FontWeight.w400,
                     fontSize: 14,
+                    color: Colors.grey,
+                  ),
+                ),
+                // [추가] 결제 방식 뱃지
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.blue[50],
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.blue[100]!),
+                  ),
+                  child: Text(
+                    room.paymentMethod,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.blue[800],
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],

@@ -1,5 +1,3 @@
-// lib/screens/main_page.dart
-
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
@@ -15,29 +13,47 @@ class MainPage extends StatefulWidget {
 }
 
 class _MainPageState extends State<MainPage> {
-  // 1. 기존 더미 데이터를 모두 지우고 빈 리스트로 시작
   final List<Room> rooms = [];
-
-  // 2. 가격 정보도 빈 상태로 시작
+  // roomDebts는 항상 '전체 금액'을 저장합니다.
   final Map<String, int> roomDebts = {};
 
-  // 3. 가격 분담 방식도 빈 리스트
-  final Map<String, String> roomPaymentMethods = {};
+  // [추가] 실질적으로 내가 내야 할 금액 계산 함수
+  int _calculateMyShare(Room room) {
+    int totalPrice = roomDebts[room.title] ?? 0;
 
-  // 총 합계 계산
-  int get totalDebt {
-    if (roomDebts.isEmpty) return 0;
-    return roomDebts.values.fold(0, (prev, element) => prev + element);
+    if (room.paymentMethod == "N빵") {
+      // "2/4" 형태에서 뒤의 총원(4)을 가져옴
+      try {
+        // person 문자열이 "현재/총원" 형식이므로 '/' 기준으로 자름
+        int totalMembers = int.parse(room.person.split('/')[1]);
+        if (totalMembers == 0) return totalPrice; // 0으로 나누기 방지
+
+        // 반올림하여 계산 (소수점 제거)
+        return (totalPrice / totalMembers).round();
+      } catch (e) {
+        return totalPrice; // 파싱 에러시 전체 금액 리턴
+      }
+    } else {
+      // 가위바위보는 원래 가격 그대로 (내가 걸렸다고 가정하거나, 전체 판돈 표시)
+      return totalPrice;
+    }
   }
 
-  // 숫자 포맷터
+  // [수정] 총 합계 계산 (계산된 내 몫의 합)
+  int get totalDebt {
+    int sum = 0;
+    for (var room in rooms) {
+      sum += _calculateMyShare(room);
+    }
+    return sum;
+  }
+
   String formatCurrency(int amount) {
     return NumberFormat('#,###').format(amount);
   }
 
-  // [중요] 방 만들기 페이지로 갔다가 데이터를 받아오는 함수
   Future<void> _goCreateRoom() async {
-    // 1. [보낼 때] Room 객체의 identity(시간)를 맵에 담아 보냄
+    // 1. [보낼 때] paymentMethod 포함
     List<Map<String, dynamic>> currentJoinedRooms = rooms.map((r) {
       int current = 1;
       String total = '4';
@@ -57,7 +73,8 @@ class _MainPageState extends State<MainPage> {
         'price': roomDebts[r.title] ?? 0,
         'currentMember': current,
         'totalMember': total,
-        'time': r.identity, // [수정] identity에 저장된 시간 정보를 보냄
+        'time': r.identity,
+        'paymentMethod': r.paymentMethod, // [추가] 결제 방식 전달
       };
     }).toList();
 
@@ -71,7 +88,7 @@ class _MainPageState extends State<MainPage> {
       ),
     );
 
-    // 3. [받을 때] 받아온 시간 정보를 identity 필드에 저장
+    // 3. [받을 때] paymentMethod 받아서 객체 생성
     if (result != null && result is List) {
       setState(() {
         rooms.clear();
@@ -82,15 +99,15 @@ class _MainPageState extends State<MainPage> {
           int price = item['price'] ?? 0;
           int current = item['currentMember'] ?? 1;
           String total = item['totalMember']?.toString() ?? '4';
-
-          // [추가] 시간 정보 가져오기
           String time = item['time'] ?? '시간 미정';
+          String method = item['paymentMethod'] ?? 'N빵'; // [추가] 없으면 N빵
 
           rooms.add(
             Room(
               title: title,
-              identity: time, // [핵심] 'participant' 대신 시간을 저장
+              identity: time,
               person: '$current/$total',
+              paymentMethod: method, // [추가] 저장
             ),
           );
 
@@ -120,7 +137,7 @@ class _MainPageState extends State<MainPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    '현재 총 금액',
+                    '내야 할 총 금액 (예상)', // 문구 수정
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 10),
@@ -134,7 +151,6 @@ class _MainPageState extends State<MainPage> {
                   ),
                   const SizedBox(height: 10),
 
-                  // 방이 없을 때 안내 문구 표시
                   if (rooms.isEmpty)
                     const Padding(
                       padding: EdgeInsets.only(top: 50),
@@ -167,13 +183,11 @@ class _MainPageState extends State<MainPage> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // 로고 이미지
             SvgPicture.asset(
               'assets/icons/CUperation.svg',
               width: 100,
             ),
             const SizedBox(width: 20),
-            // 로고 텍스트
             const Text(
               'CUperation',
               style: TextStyle(
@@ -188,76 +202,92 @@ class _MainPageState extends State<MainPage> {
   }
 
   Widget _buildPaymentSummaryCard() {
-  // Container 대신 Card를 사용합니다. <<< 이거 개빡돌아서 Card로 바꿈
-  return Card(
-    color: Colors.white,
-    surfaceTintColor: Colors.white, // 색상 왜곡 방지
-    elevation: 2, // 아래쪽 RoomCard와 똑같은 높이값 부여
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(20), // Card 내부 여백
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            '총액',
-            style: TextStyle(color: Colors.grey),
-          ),
-          const SizedBox(height: 5),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '₩ ${formatCurrency(totalDebt)}',
-                style: const TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: Color.fromARGB(255, 169, 205, 56),
-                ),
-              ),
-            ],
-          ),
-          if (rooms.isNotEmpty) ...[
-            const SizedBox(height: 15),
-            Divider(color: Colors.grey[300], thickness: 1),
-            const SizedBox(height: 10),
-            ...rooms.map((room) {
-              int debt = roomDebts[room.title] ?? 0;
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        room.title,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.black87,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Text(
-                      '₩ ${formatCurrency(debt)}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
-          ],
-        ],
+    return Card(
+      color: Colors.white,
+      surfaceTintColor: Colors.white,
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
       ),
-    ),
-  );
-}
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '총액',
+              style: TextStyle(color: Colors.grey),
+            ),
+            const SizedBox(height: 5),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '₩ ${formatCurrency(totalDebt)}',
+                  style: const TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                    color: Color.fromARGB(255, 169, 205, 56),
+                  ),
+                ),
+              ],
+            ),
+            if (rooms.isNotEmpty) ...[
+              const SizedBox(height: 15),
+              Divider(color: Colors.grey[300], thickness: 1),
+              const SizedBox(height: 10),
+              ...rooms.map((room) {
+                // [수정] 계산된 금액(_calculateMyShare)을 가져옴
+                int displayDebt = _calculateMyShare(room);
+
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                room.title,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.black87,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            // [추가] 결제 방식 표시
+                            Text(
+                              "(${room.paymentMethod})",
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey[600],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        '₩ ${formatCurrency(displayDebt)}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildRoomGrid(BuildContext context) {
     return LayoutBuilder(
@@ -284,11 +314,10 @@ class _MainPageState extends State<MainPage> {
           itemBuilder: (context, index) {
             return Theme(
               data: Theme.of(context).copyWith(
-                // [수정] CardTheme -> CardThemeData 로 변경
-                cardTheme: CardThemeData(
+                cardTheme: const CardThemeData(
                   color: Colors.white,
-                  surfaceTintColor: Colors.white, // 푸른빛을 만드는 범인을 흰색으로 덮어버림
-                  elevation: 2, // 그림자 농도 조절 (필요시)
+                  surfaceTintColor: Colors.white,
+                  elevation: 2,
                 ),
               ),
               child: RoomCard(room: rooms[index]),

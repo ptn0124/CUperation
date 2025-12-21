@@ -1,10 +1,7 @@
-// lib/screens/room_creating_page.dart
-
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 
 class RoomCreatingPage extends StatefulWidget {
-  // [수정] 단순 제목이 아니라, 메인에서 넘어온 방의 '정보(Map)' 리스트를 받음
   final List<Map<String, dynamic>> joinedRoomsData;
 
   const RoomCreatingPage({
@@ -17,7 +14,6 @@ class RoomCreatingPage extends StatefulWidget {
 }
 
 class _RoomCreatingPageState extends State<RoomCreatingPage> {
-  // 더미 데이터 리스트
   final List<Map<String, dynamic>> _dummyRooms = [
     {
       "title": "아이스크림 같이 사실 분 구함",
@@ -26,6 +22,7 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
       "totalMember": 3,
       "time": "18:00",
       "isJoined": false,
+      "paymentMethod": "N빵",
     },
     {
       "title": "편의점 도시락 2+1 나누실 분",
@@ -34,6 +31,7 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
       "totalMember": 2,
       "time": "19:30",
       "isJoined": false,
+      "paymentMethod": "N빵",
     },
   ];
 
@@ -42,24 +40,20 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
   final TextEditingController _memberController = TextEditingController();
   final TextEditingController _timeController = TextEditingController();
 
-  // [추가] 결제 방식을 저장할 변수 (기본값: N빵)
   String _selectedPaymentMethod = "N빵";
-  final List<String> _paymentMethods = ["N빵", "가위바위보", "비율"];
+  final List<String> _paymentMethods = ["N빵", "가위바위보"];
 
-  // [수정 2] 페이지가 시작될 때, 받아온 리스트를 보고 상태 동기화
   @override
   void initState() {
     super.initState();
-    // [핵심 로직] 메인 페이지에서 가져온 정보를 현재 리스트에 반영
     _syncJoinedRooms();
   }
 
   void _syncJoinedRooms() {
     for (var joinedData in widget.joinedRoomsData) {
       String title = joinedData['title'];
-
-      // 안전한 파싱 (이전 답변과 동일)
       int currentFromMain = 1;
+
       if (joinedData['currentMember'] is int) {
         currentFromMain = joinedData['currentMember'];
       } else if (joinedData['currentMember'] is String) {
@@ -74,28 +68,25 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
         totalFromMain = int.tryParse(totalRaw.toString()) ?? 4;
       }
 
-      // [추가] 메인에서 받아온 시간 정보 (없으면 기본값)
       String timeFromMain = joinedData['time'] ?? '시간 미정';
+      String methodFromMain = joinedData['paymentMethod'] ?? 'N빵';
 
       int index = _dummyRooms.indexWhere((room) => room['title'] == title);
 
       if (index != -1) {
-        // 기존 방 업데이트
         _dummyRooms[index]['isJoined'] = true;
         _dummyRooms[index]['currentMember'] = currentFromMain;
         _dummyRooms[index]['totalMember'] = totalFromMain;
-        // 더미 데이터의 시간은 고정되어 있으므로 굳이 덮어쓰지 않아도 되지만,
-        // 확실히 하려면 아래 주석 해제
-        // _dummyRooms[index]['time'] = timeFromMain;
+        _dummyRooms[index]['paymentMethod'] = methodFromMain;
       } else {
-        // 커스텀 방 복구
         _dummyRooms.insert(0, {
           "title": title,
           "price": "${joinedData['price']}원",
           "currentMember": currentFromMain,
           "totalMember": totalFromMain,
-          "time": timeFromMain, // [중요] 저장된 시간 복구
+          "time": timeFromMain,
           "isJoined": true,
+          "paymentMethod": methodFromMain,
         });
       }
     }
@@ -110,7 +101,6 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
     super.dispose();
   }
 
-  // 뒤로 가기 시 호출되는 함수
   void _onWillPop() {
     List<Map<String, dynamic>> joinedRooms = _dummyRooms
         .where((room) => room['isJoined'] == true)
@@ -120,7 +110,8 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
             'price': _parsePrice(room['price'].toString()),
             'currentMember': room['currentMember'],
             'totalMember': room['totalMember'].toString(),
-            'time': room['time'], // [중요] 시간 정보 추가
+            'time': room['time'],
+            'paymentMethod': room['paymentMethod'],
           },
         )
         .toList();
@@ -137,13 +128,11 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
     setState(() {
       bool currentStatus = _dummyRooms[index]['isJoined'];
       if (currentStatus) {
-        // 참여 취소
         _dummyRooms[index]['isJoined'] = false;
         if (_dummyRooms[index]['currentMember'] > 0) {
           _dummyRooms[index]['currentMember']--;
         }
       } else {
-        // 참여 하기
         if (_dummyRooms[index]['currentMember'] <
             _dummyRooms[index]['totalMember']) {
           _dummyRooms[index]['isJoined'] = true;
@@ -157,35 +146,25 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
     });
   }
 
-  // 직접 방 만들 때 로직 (수정 없음, 동일하게 유지)
-  void _createNewRoomAndReturn() {
+  void _addNewRoomLocally() {
     final newRoom = {
       'title': _titleController.text,
-      'price': int.tryParse(_priceController.text) ?? 0,
-      'totalMember': _memberController.text,
-      'paymentMethod': _selectedPaymentMethod, // [추가] 선택된 결제 방식 저장
+      'price': "${_priceController.text}원",
+      'currentMember': 1,
+      'totalMember': int.tryParse(_memberController.text) ?? 4,
+      'time': _timeController.text.isEmpty ? "지금" : _timeController.text,
+      'paymentMethod': _selectedPaymentMethod,
+      'isJoined': true,
     };
 
-    List<Map<String, dynamic>> joinedRooms = _dummyRooms
-        .where((room) => room['isJoined'] == true)
-        .map(
-          (room) => {
-            'title': room['title'],
-            'price': _parsePrice(room['price'].toString()),
-            'totalMember': room['totalMember'].toString(),
-          },
-        )
-        .toList();
-
-      // 2. 리스트 최상단에 추가
+    setState(() {
       _dummyRooms.insert(0, newRoom);
     });
 
-    // 3. 안내 메시지 (선택)
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text("새로운 방이 생성되었습니다."),
-        duration: Durations.extralong1,
+        duration: Durations.long2,
       ),
     );
   }
@@ -236,12 +215,11 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
     _priceController.clear();
     _memberController.clear();
     _timeController.clear();
-    _selectedPaymentMethod = "N빵"; // [추가] 다이얼로그 열 때 초기화
+    _selectedPaymentMethod = "N빵";
 
     showDialog(
       context: context,
       builder: (context) {
-        // [추가] 다이얼로그 내부 상태 갱신을 위해 StatefulBuilder 사용
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
@@ -249,7 +227,7 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start, // [추가] 정렬
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     TextField(
                       controller: _titleController,
@@ -257,7 +235,9 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
                     ),
                     TextField(
                       controller: _priceController,
-                      decoration: const InputDecoration(labelText: "가격 (숫자만 입력)"),
+                      decoration: const InputDecoration(
+                        labelText: "가격 (숫자만 입력)",
+                      ),
                       keyboardType: TextInputType.number,
                     ),
                     TextField(
@@ -271,7 +251,7 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
                         labelText: "시간 (예: 6:00 PM)",
                       ),
                     ),
-                    const SizedBox(height: 20), // [추가] 간격
+                    const SizedBox(height: 20),
                     const Text(
                       "지불 방식",
                       style: TextStyle(
@@ -280,12 +260,12 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
                         color: Colors.black54,
                       ),
                     ),
-                    const SizedBox(height: 10), // [추가] 간격
-                    // [추가] 결제 방식 선택 버튼 (ChoiceChip)
+                    const SizedBox(height: 10),
                     Wrap(
                       spacing: 8.0,
                       children: _paymentMethods.map((method) {
-                        final bool isSelected = _selectedPaymentMethod == method;
+                        final bool isSelected =
+                            _selectedPaymentMethod == method;
                         return ChoiceChip(
                           label: Text(method),
                           selected: isSelected,
@@ -299,12 +279,15 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
                           selectedColor: Colors.blue.withOpacity(0.2),
                           labelStyle: TextStyle(
                             color: isSelected ? Colors.blue : Colors.black,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.normal,
                           ),
                           backgroundColor: Colors.grey[200],
                           side: isSelected
                               ? const BorderSide(color: Colors.blue)
                               : BorderSide.none,
+                          showCheckmark: false,
                         );
                       }).toList(),
                     ),
@@ -319,14 +302,20 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
                 ElevatedButton(
                   onPressed: () {
                     if (_titleController.text.isEmpty ||
-                        _priceController.text.isEmpty) {
+                        _priceController.text.isEmpty ||
+                        _memberController.text.isEmpty) {
                       return;
                     }
                     Navigator.pop(context);
-                    _createNewRoomAndReturn();
+                    _addNewRoomLocally();
                   },
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
-                  child: const Text("만들기", style: TextStyle(color: Colors.white)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.blue,
+                  ),
+                  child: const Text(
+                    "만들기",
+                    style: TextStyle(color: Colors.white),
+                  ),
                 ),
               ],
             );
@@ -336,12 +325,16 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
     );
   }
 
-  // _buildRoomCard, _buildInfoRow는 이전과 동일하므로 생략 가능하나 전체 코드 요청 시 포함
+  // [수정] 카드 UI 업데이트: 결제 방식 표시 추가
   Widget _buildRoomCard(int index) {
     final room = _dummyRooms[index];
     final bool isJoined = room['isJoined'] ?? false;
-    final bool isFull =
-        (room['currentMember'] ?? 0) >= (room['totalMember'] ?? 10);
+    final int current = room['currentMember'] ?? 0;
+    final int total = room['totalMember'] ?? 10;
+    final bool isFull = current >= total;
+
+    // 결제 방식 가져오기 (없으면 N빵)
+    final String paymentMethod = room['paymentMethod'] ?? "N빵";
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -379,10 +372,37 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
                 const SizedBox(height: 4),
                 _buildInfoRow(
                   Icons.people,
-                  "인원: ${room['currentMember']}/${room['totalMember']}",
+                  "인원: $current/$total",
                 ),
                 const SizedBox(height: 4),
-                _buildInfoRow(Icons.access_time, "시간: ${room['time']}"),
+
+                // [수정] 시간과 결제 방식 뱃지를 한 줄에 표시
+                Row(
+                  children: [
+                    _buildInfoRow(Icons.access_time, "시간: ${room['time']}"),
+                    const SizedBox(width: 8),
+                    // 결제 방식 뱃지
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.blue[50],
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: Colors.blue[100]!),
+                      ),
+                      child: Text(
+                        paymentMethod,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.blue[800],
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
