@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../room.dart';
 import '../widgets/room_card.dart';
 import 'room_creating_page.dart';
+import 'settings_page.dart';
 
 class MainPage extends StatefulWidget {
   const MainPage({super.key});
@@ -136,21 +137,43 @@ class _MainPageState extends State<MainPage> {
       height: 120,
       child: Padding(
         padding: const EdgeInsets.all(10),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        child: Stack(
+          alignment: Alignment.center, // 스택 내부 요소들을 기본적으로 중앙 정렬
           children: [
-            // 아이콘이 없다면 주석 처리하거나 Icon 위젯 사용
-            SvgPicture.asset(
-              'assets/icons/CUperation.svg',
-              width: 100,
-            ),
-            const SizedBox(width: 20),
-            const Text(
-              'CUperation',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 40,
+            // 1. 왼쪽 설정 버튼 (Positioned로 위치 고정)
+            Positioned(
+              left: 0, // 왼쪽 끝에 붙임
+              child: IconButton(
+                icon: const Icon(Icons.settings, size: 60), // 아이콘 크기 조절 가능
+                onPressed: () {
+                  // 설정 페이지로 이동
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const SettingsPage(),
+                    ),
+                  );
+                },
               ),
+            ),
+
+            // 2. 중앙 로고 및 텍스트 (기존 코드)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SvgPicture.asset(
+                  'assets/icons/CUperation.svg',
+                  width: 100,
+                ),
+                const SizedBox(width: 20),
+                const Text(
+                  'CUperation',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 40,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
