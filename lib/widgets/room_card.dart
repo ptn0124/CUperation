@@ -28,28 +28,40 @@ class RoomCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
-                fontSize: 24,
+                fontSize: 20,
               ),
             ),
             const Divider(),
-            Text(
-              room.person,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontWeight: FontWeight.w500,
-                fontSize: 18,
-              ),
+            Row(
+              children: [
+                Icon(Icons.people, size: 20),
+                SizedBox(width: 5),
+                Text(
+                  room.person,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w500,
+                    fontSize: 18,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
-            Text(
-              room.identity,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontWeight: FontWeight.w400,
-                fontSize: 14,
-              ),
+            Row(
+              children: [
+                Icon(Icons.watch_later_outlined, size: 20),
+                SizedBox(width: 5),
+                Text(
+                  room.identity,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w400,
+                    fontSize: 14,
+                  ),
+                ),
+              ],
             ),
           ],
         ),

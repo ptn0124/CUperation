@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 
 class RoomCreatingPage extends StatefulWidget {
-  // [수정 1] 외부에서 이미 참여 중인 방 제목 리스트를 받음
-  final List<String> joinedRoomTitles;
+  // [수정] 단순 제목이 아니라, 메인에서 넘어온 방의 '정보(Map)' 리스트를 받음
+  final List<Map<String, dynamic>> joinedRoomsData;
 
   const RoomCreatingPage({
     super.key,
-    required this.joinedRoomTitles, // 필수 인자로 변경
+    required this.joinedRoomsData,
   });
 
   @override
@@ -17,14 +17,14 @@ class RoomCreatingPage extends StatefulWidget {
 }
 
 class _RoomCreatingPageState extends State<RoomCreatingPage> {
-  // 더미 데이터 리스트 (초기값은 모두 미참여 상태)
+  // 더미 데이터 리스트
   final List<Map<String, dynamic>> _dummyRooms = [
     {
       "title": "아이스크림 같이 사실 분 구함",
       "price": "2,500원",
       "currentMember": 2,
       "totalMember": 3,
-      "time": "6:00 PM",
+      "time": "18:00",
       "isJoined": false,
     },
     {
@@ -32,20 +32,9 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
       "price": "4,500원",
       "currentMember": 2,
       "totalMember": 2,
-      "time": "7:30 PM",
-      "isJoined": false, // 초기값은 일단 false로 둠 (initState에서 덮어씌움)
+      "time": "19:30",
+      "isJoined": false,
     },
-    ...List.generate(
-      10,
-      (index) => {
-        "title": "공동 구매 방 ${index + 1}",
-        "price": "${(index + 1) * 1000}원",
-        "currentMember": 1,
-        "totalMember": 4,
-        "time": "${(index % 12) + 1}:00 PM",
-        "isJoined": false,
-      },
-    ),
   ];
 
   final TextEditingController _titleController = TextEditingController();
@@ -61,16 +50,53 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
   @override
   void initState() {
     super.initState();
+    // [핵심 로직] 메인 페이지에서 가져온 정보를 현재 리스트에 반영
+    _syncJoinedRooms();
+  }
 
-    for (var room in _dummyRooms) {
-      // 만약 메인페이지에서 받아온 '참여중인 방 목록'에 이 방 제목이 있다면
-      if (widget.joinedRoomTitles.contains(room['title'])) {
-        room['isJoined'] = true;
+  void _syncJoinedRooms() {
+    for (var joinedData in widget.joinedRoomsData) {
+      String title = joinedData['title'];
 
-        // 시각적으로 인원수도 +1 해줌 (이미 꽉 차지 않은 경우에만)
-        if (room['currentMember'] < room['totalMember']) {
-          room['currentMember'] = room['currentMember'] + 1;
-        }
+      // 안전한 파싱 (이전 답변과 동일)
+      int currentFromMain = 1;
+      if (joinedData['currentMember'] is int) {
+        currentFromMain = joinedData['currentMember'];
+      } else if (joinedData['currentMember'] is String) {
+        currentFromMain = int.tryParse(joinedData['currentMember']) ?? 1;
+      }
+
+      dynamic totalRaw = joinedData['totalMember'];
+      int totalFromMain = 4;
+      if (totalRaw is int) {
+        totalFromMain = totalRaw;
+      } else {
+        totalFromMain = int.tryParse(totalRaw.toString()) ?? 4;
+      }
+
+      // [추가] 메인에서 받아온 시간 정보 (없으면 기본값)
+      String timeFromMain = joinedData['time'] ?? '시간 미정';
+
+      int index = _dummyRooms.indexWhere((room) => room['title'] == title);
+
+      if (index != -1) {
+        // 기존 방 업데이트
+        _dummyRooms[index]['isJoined'] = true;
+        _dummyRooms[index]['currentMember'] = currentFromMain;
+        _dummyRooms[index]['totalMember'] = totalFromMain;
+        // 더미 데이터의 시간은 고정되어 있으므로 굳이 덮어쓰지 않아도 되지만,
+        // 확실히 하려면 아래 주석 해제
+        // _dummyRooms[index]['time'] = timeFromMain;
+      } else {
+        // 커스텀 방 복구
+        _dummyRooms.insert(0, {
+          "title": title,
+          "price": "${joinedData['price']}원",
+          "currentMember": currentFromMain,
+          "totalMember": totalFromMain,
+          "time": timeFromMain, // [중요] 저장된 시간 복구
+          "isJoined": true,
+        });
       }
     }
   }
@@ -84,6 +110,7 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
     super.dispose();
   }
 
+  // 뒤로 가기 시 호출되는 함수
   void _onWillPop() {
     List<Map<String, dynamic>> joinedRooms = _dummyRooms
         .where((room) => room['isJoined'] == true)
@@ -91,7 +118,9 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
           (room) => {
             'title': room['title'],
             'price': _parsePrice(room['price'].toString()),
+            'currentMember': room['currentMember'],
             'totalMember': room['totalMember'].toString(),
+            'time': room['time'], // [중요] 시간 정보 추가
           },
         )
         .toList();
@@ -148,9 +177,17 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
         )
         .toList();
 
-    joinedRooms.add(newRoom);
+      // 2. 리스트 최상단에 추가
+      _dummyRooms.insert(0, newRoom);
+    });
 
-    Navigator.pop(context, joinedRooms);
+    // 3. 안내 메시지 (선택)
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("새로운 방이 생성되었습니다."),
+        duration: Durations.extralong1,
+      ),
+    );
   }
 
   @override
@@ -194,7 +231,6 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
     );
   }
 
-  // 다이얼로그 및 카드 UI (기존과 동일)
   void _showCreateRoomDialog() {
     _titleController.clear();
     _priceController.clear();
@@ -300,10 +336,12 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
     );
   }
 
+  // _buildRoomCard, _buildInfoRow는 이전과 동일하므로 생략 가능하나 전체 코드 요청 시 포함
   Widget _buildRoomCard(int index) {
     final room = _dummyRooms[index];
-    final bool isJoined = room['isJoined'];
-    final bool isFull = room['currentMember'] >= room['totalMember'];
+    final bool isJoined = room['isJoined'] ?? false;
+    final bool isFull =
+        (room['currentMember'] ?? 0) >= (room['totalMember'] ?? 10);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
