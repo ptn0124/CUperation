@@ -53,6 +53,10 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
   final TextEditingController _memberController = TextEditingController();
   final TextEditingController _timeController = TextEditingController();
 
+  // [추가] 결제 방식을 저장할 변수 (기본값: N빵)
+  String _selectedPaymentMethod = "N빵";
+  final List<String> _paymentMethods = ["N빵", "가위바위보", "비율"];
+
   // [수정 2] 페이지가 시작될 때, 받아온 리스트를 보고 상태 동기화
   @override
   void initState() {
@@ -130,6 +134,7 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
       'title': _titleController.text,
       'price': int.tryParse(_priceController.text) ?? 0,
       'totalMember': _memberController.text,
+      'paymentMethod': _selectedPaymentMethod, // [추가] 선택된 결제 방식 저장
     };
 
     List<Map<String, dynamic>> joinedRooms = _dummyRooms
@@ -195,56 +200,101 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
     _priceController.clear();
     _memberController.clear();
     _timeController.clear();
+    _selectedPaymentMethod = "N빵"; // [추가] 다이얼로그 열 때 초기화
 
     showDialog(
       context: context,
       builder: (context) {
-        return AlertDialog(
-          title: const Text("새로운 방 만들기"),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: _titleController,
-                  decoration: const InputDecoration(labelText: "방 제목"),
+        // [추가] 다이얼로그 내부 상태 갱신을 위해 StatefulBuilder 사용
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text("새로운 방 만들기"),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start, // [추가] 정렬
+                  children: [
+                    TextField(
+                      controller: _titleController,
+                      decoration: const InputDecoration(labelText: "방 제목"),
+                    ),
+                    TextField(
+                      controller: _priceController,
+                      decoration: const InputDecoration(labelText: "가격 (숫자만 입력)"),
+                      keyboardType: TextInputType.number,
+                    ),
+                    TextField(
+                      controller: _memberController,
+                      decoration: const InputDecoration(labelText: "모집 인원"),
+                      keyboardType: TextInputType.number,
+                    ),
+                    TextField(
+                      controller: _timeController,
+                      decoration: const InputDecoration(
+                        labelText: "시간 (예: 6:00 PM)",
+                      ),
+                    ),
+                    const SizedBox(height: 20), // [추가] 간격
+                    const Text(
+                      "지불 방식",
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black54,
+                      ),
+                    ),
+                    const SizedBox(height: 10), // [추가] 간격
+                    // [추가] 결제 방식 선택 버튼 (ChoiceChip)
+                    Wrap(
+                      spacing: 8.0,
+                      children: _paymentMethods.map((method) {
+                        final bool isSelected = _selectedPaymentMethod == method;
+                        return ChoiceChip(
+                          label: Text(method),
+                          selected: isSelected,
+                          onSelected: (bool selected) {
+                            if (selected) {
+                              setDialogState(() {
+                                _selectedPaymentMethod = method;
+                              });
+                            }
+                          },
+                          selectedColor: Colors.blue.withOpacity(0.2),
+                          labelStyle: TextStyle(
+                            color: isSelected ? Colors.blue : Colors.black,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          ),
+                          backgroundColor: Colors.grey[200],
+                          side: isSelected
+                              ? const BorderSide(color: Colors.blue)
+                              : BorderSide.none,
+                        );
+                      }).toList(),
+                    ),
+                  ],
                 ),
-                TextField(
-                  controller: _priceController,
-                  decoration: const InputDecoration(labelText: "가격 (숫자만 입력)"),
-                  keyboardType: TextInputType.number,
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text("취소", style: TextStyle(color: Colors.grey)),
                 ),
-                TextField(
-                  controller: _memberController,
-                  decoration: const InputDecoration(labelText: "모집 인원"),
-                  keyboardType: TextInputType.number,
-                ),
-                TextField(
-                  controller: _timeController,
-                  decoration: const InputDecoration(
-                    labelText: "시간 (예: 6:00 PM)",
-                  ),
+                ElevatedButton(
+                  onPressed: () {
+                    if (_titleController.text.isEmpty ||
+                        _priceController.text.isEmpty) {
+                      return;
+                    }
+                    Navigator.pop(context);
+                    _createNewRoomAndReturn();
+                  },
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
+                  child: const Text("만들기", style: TextStyle(color: Colors.white)),
                 ),
               ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("취소", style: TextStyle(color: Colors.grey)),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                if (_titleController.text.isEmpty ||
-                    _priceController.text.isEmpty)
-                  return;
-                Navigator.pop(context);
-                _createNewRoomAndReturn();
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
-              child: const Text("만들기", style: TextStyle(color: Colors.white)),
-            ),
-          ],
+            );
+          },
         );
       },
     );
