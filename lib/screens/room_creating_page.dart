@@ -1,21 +1,23 @@
-import 'package:flutter/material.dart';
+// lib/screens/room_creating_page.dart
 
-void main() {
-  runApp(const MaterialApp(
-    home: RoomCreatingPage(),
-    debugShowCheckedModeBanner: false,
-  ));
-}
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/svg.dart';
 
 class RoomCreatingPage extends StatefulWidget {
-  const RoomCreatingPage({super.key});
+  // [수정 1] 외부에서 이미 참여 중인 방 제목 리스트를 받음
+  final List<String> joinedRoomTitles;
+
+  const RoomCreatingPage({
+    super.key,
+    required this.joinedRoomTitles, // 필수 인자로 변경
+  });
 
   @override
   _RoomCreatingPageState createState() => _RoomCreatingPageState();
 }
 
 class _RoomCreatingPageState extends State<RoomCreatingPage> {
-  // 더미 데이터 리스트
+  // 더미 데이터 리스트 (초기값은 모두 미참여 상태)
   final List<Map<String, dynamic>> _dummyRooms = [
     {
       "title": "아이스크림 같이 사실 분 구함",
@@ -28,12 +30,11 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
     {
       "title": "편의점 도시락 2+1 나누실 분",
       "price": "4,500원",
-      "currentMember": 1,
+      "currentMember": 2,
       "totalMember": 2,
       "time": "7:30 PM",
-      "isJoined": true, // 이미 참여중인 상태
+      "isJoined": false, // 초기값은 일단 false로 둠 (initState에서 덮어씌움)
     },
-    // 스크롤 테스트를 위한 추가 더미 데이터
     ...List.generate(
       10,
       (index) => {
@@ -47,15 +48,31 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
     ),
   ];
 
-  // 방 생성 입력 컨트롤러
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _priceController = TextEditingController();
   final TextEditingController _memberController = TextEditingController();
   final TextEditingController _timeController = TextEditingController();
 
+  // [수정 2] 페이지가 시작될 때, 받아온 리스트를 보고 상태 동기화
+  @override
+  void initState() {
+    super.initState();
+
+    for (var room in _dummyRooms) {
+      // 만약 메인페이지에서 받아온 '참여중인 방 목록'에 이 방 제목이 있다면
+      if (widget.joinedRoomTitles.contains(room['title'])) {
+        room['isJoined'] = true;
+
+        // 시각적으로 인원수도 +1 해줌 (이미 꽉 차지 않은 경우에만)
+        if (room['currentMember'] < room['totalMember']) {
+          room['currentMember'] = room['currentMember'] + 1;
+        }
+      }
+    }
+  }
+
   @override
   void dispose() {
-    // 컨트롤러 메모리 해제
     _titleController.dispose();
     _priceController.dispose();
     _memberController.dispose();
@@ -63,43 +80,117 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
     super.dispose();
   }
 
+  void _onWillPop() {
+    List<Map<String, dynamic>> joinedRooms = _dummyRooms
+        .where((room) => room['isJoined'] == true)
+        .map(
+          (room) => {
+            'title': room['title'],
+            'price': _parsePrice(room['price'].toString()),
+            'totalMember': room['totalMember'].toString(),
+          },
+        )
+        .toList();
+
+    Navigator.pop(context, joinedRooms);
+  }
+
+  int _parsePrice(String priceStr) {
+    String cleanStr = priceStr.replaceAll(RegExp(r'[^0-9]'), '');
+    return int.tryParse(cleanStr) ?? 0;
+  }
+
+  void _toggleJoin(int index) {
+    setState(() {
+      bool currentStatus = _dummyRooms[index]['isJoined'];
+      if (currentStatus) {
+        // 참여 취소
+        _dummyRooms[index]['isJoined'] = false;
+        if (_dummyRooms[index]['currentMember'] > 0) {
+          _dummyRooms[index]['currentMember']--;
+        }
+      } else {
+        // 참여 하기
+        if (_dummyRooms[index]['currentMember'] <
+            _dummyRooms[index]['totalMember']) {
+          _dummyRooms[index]['isJoined'] = true;
+          _dummyRooms[index]['currentMember']++;
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("인원이 마감되었습니다.")),
+          );
+        }
+      }
+    });
+  }
+
+  // 직접 방 만들 때 로직 (수정 없음, 동일하게 유지)
+  void _createNewRoomAndReturn() {
+    final newRoom = {
+      'title': _titleController.text,
+      'price': int.tryParse(_priceController.text) ?? 0,
+      'totalMember': _memberController.text,
+    };
+
+    List<Map<String, dynamic>> joinedRooms = _dummyRooms
+        .where((room) => room['isJoined'] == true)
+        .map(
+          (room) => {
+            'title': room['title'],
+            'price': _parsePrice(room['price'].toString()),
+            'totalMember': room['totalMember'].toString(),
+          },
+        )
+        .toList();
+
+    joinedRooms.add(newRoom);
+
+    Navigator.pop(context, joinedRooms);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          "CUperation",
-          style: TextStyle(fontWeight: FontWeight.bold),
+    return PopScope(
+      canPop: false,
+      onPopInvoked: (didPop) {
+        if (didPop) return;
+        _onWillPop();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text(
+            "새로운 방 만들기",
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          backgroundColor: Colors.white,
+          elevation: 1,
+          centerTitle: false,
+          titleTextStyle: const TextStyle(color: Colors.black, fontSize: 20),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back, color: Colors.black),
+            onPressed: _onWillPop,
+          ),
         ),
-        backgroundColor: Colors.white,
-        elevation: 1,
-        centerTitle: false,
-        titleTextStyle: const TextStyle(color: Colors.black, fontSize: 20),
-      ),
-      backgroundColor: Colors.grey[100],
-      
-      // 리스트뷰
-      body: ListView.builder(
-        padding: const EdgeInsets.all(10),
-        itemCount: _dummyRooms.length,
-        itemBuilder: (context, index) {
-          return _buildRoomCard(index);
-        },
-      ),
-
-      // 우측 하단 플러스 버튼 (모달 창 연결)
-      floatingActionButton: FloatingActionButton(
-        onPressed: _showCreateRoomDialog, // 버튼 클릭 시 모달 함수 호출
-        backgroundColor: Colors.blue,
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add, color: Colors.white),
+        backgroundColor: Colors.grey[100],
+        body: ListView.builder(
+          padding: const EdgeInsets.all(10),
+          itemCount: _dummyRooms.length,
+          itemBuilder: (context, index) {
+            return _buildRoomCard(index);
+          },
+        ),
+        floatingActionButton: FloatingActionButton(
+          onPressed: _showCreateRoomDialog,
+          backgroundColor: Colors.white,
+          shape: const CircleBorder(),
+          child: SvgPicture.asset('assets/icons/AddRoom.svg'),
+        ),
       ),
     );
   }
 
-  // 방 추가 모달 창 (Dialog)
+  // 다이얼로그 및 카드 UI (기존과 동일)
   void _showCreateRoomDialog() {
-    // 입력 필드 초기화
     _titleController.clear();
     _priceController.clear();
     _memberController.clear();
@@ -120,34 +211,35 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
                 ),
                 TextField(
                   controller: _priceController,
-                  decoration: const InputDecoration(labelText: "가격 (예: 3000원)"),
+                  decoration: const InputDecoration(labelText: "가격 (숫자만 입력)"),
                   keyboardType: TextInputType.number,
                 ),
                 TextField(
                   controller: _memberController,
-                  decoration: const InputDecoration(labelText: "모집 인원 (숫자만)"),
+                  decoration: const InputDecoration(labelText: "모집 인원"),
                   keyboardType: TextInputType.number,
                 ),
                 TextField(
                   controller: _timeController,
-                  decoration: const InputDecoration(labelText: "시간 (예: 6:00 PM)"),
+                  decoration: const InputDecoration(
+                    labelText: "시간 (예: 6:00 PM)",
+                  ),
                 ),
               ],
             ),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context), // 취소
+              onPressed: () => Navigator.pop(context),
               child: const Text("취소", style: TextStyle(color: Colors.grey)),
             ),
             ElevatedButton(
               onPressed: () {
-                // 간단한 유효성 검사
-                if (_titleController.text.isEmpty || _memberController.text.isEmpty) {
+                if (_titleController.text.isEmpty ||
+                    _priceController.text.isEmpty)
                   return;
-                }
-                _addNewRoom();
-                Navigator.pop(context); // 모달 닫기
+                Navigator.pop(context);
+                _createNewRoomAndReturn();
               },
               style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
               child: const Text("만들기", style: TextStyle(color: Colors.white)),
@@ -158,47 +250,6 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
     );
   }
 
-  // 입력된 데이터로 새 방 추가 로직
-  void _addNewRoom() {
-    setState(() {
-      _dummyRooms.insert(0, {
-        "title": _titleController.text,
-        "price": _priceController.text,
-        "currentMember": 1, // 방장은 자동 참여로 간주하여 1명부터 시작
-        "totalMember": int.tryParse(_memberController.text) ?? 2,
-        "time": _timeController.text,
-        "isJoined": true, // 내가 만든 방이니 자동 참여 상태
-      });
-    });
-  }
-
-  // 참여 / 참여 취소 로직 처리
-  void _toggleJoin(int index) {
-    setState(() {
-      bool isCurrentlyJoined = _dummyRooms[index]['isJoined'];
-      int current = _dummyRooms[index]['currentMember'];
-      int total = _dummyRooms[index]['totalMember'];
-
-      if (isCurrentlyJoined) {
-        // 이미 참여중이면 -> 참여 취소
-        _dummyRooms[index]['isJoined'] = false;
-        if (current > 0) _dummyRooms[index]['currentMember'] = current - 1;
-      } else {
-        // 참여 안 한 상태면 -> 참여 하기
-        if (current < total) {
-          _dummyRooms[index]['isJoined'] = true;
-          _dummyRooms[index]['currentMember'] = current + 1;
-        } else {
-          // (선택사항) 인원이 꽉 찼을 때 스낵바 알림 등 처리 가능
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("모집 인원이 마감되었습니다.")),
-          );
-        }
-      }
-    });
-  }
-
-  // 개별 방 카드 위젯
   Widget _buildRoomCard(int index) {
     final room = _dummyRooms[index];
     final bool isJoined = room['isJoined'];
@@ -222,7 +273,6 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // 좌측 정보 영역
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -239,29 +289,29 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
                 const SizedBox(height: 8),
                 _buildInfoRow(Icons.attach_money, "가격: ${room['price']}"),
                 const SizedBox(height: 4),
-                _buildInfoRow(Icons.people,
-                    "인원: ${room['currentMember']}/${room['totalMember']}"),
+                _buildInfoRow(
+                  Icons.people,
+                  "인원: ${room['currentMember']}/${room['totalMember']}",
+                ),
                 const SizedBox(height: 4),
                 _buildInfoRow(Icons.access_time, "시간: ${room['time']}"),
               ],
             ),
           ),
-          
           const SizedBox(width: 10),
-
-          // 우측 참여 버튼
           ElevatedButton(
-            onPressed: () => _toggleJoin(index), // 버튼 클릭 시 토글 함수 호출
+            onPressed: () => _toggleJoin(index),
             style: ElevatedButton.styleFrom(
-              // 참여중이면 회색, 참여 가능하면 파란색
-              backgroundColor: isJoined ? Colors.grey : Colors.blue,
+              backgroundColor: isJoined
+                  ? Colors.grey
+                  : (isFull ? Colors.red : Colors.blue),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             ),
             child: Text(
-              isJoined ? "참여중" : "참여",
+              isJoined ? "참여중" : (isFull ? "마감" : "참여"),
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.bold,
@@ -278,13 +328,7 @@ class _RoomCreatingPageState extends State<RoomCreatingPage> {
       children: [
         Icon(icon, size: 14, color: Colors.grey[600]),
         const SizedBox(width: 4),
-        Text(
-          text,
-          style: TextStyle(
-            fontSize: 13,
-            color: Colors.grey[800],
-          ),
-        ),
+        Text(text, style: TextStyle(fontSize: 13, color: Colors.grey[800])),
       ],
     );
   }
